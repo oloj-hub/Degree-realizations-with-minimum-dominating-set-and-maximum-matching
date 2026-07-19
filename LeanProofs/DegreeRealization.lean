@@ -1,22 +1,50 @@
 import MathLib
 import LeanProofs.DominatingSet
 
-def IsDegreeRealization {V : Type*} (G : SimpleGraph V) (d : V → ℕ) : Prop :=
+/-!
+# Degree realization
+
+This module defines a graph realizing a degree sequence and provides several definitions from
+the paper. It also provides several basic lemmas about bipartiteDoubleCover from MathLib.
+
+## Main definitions
+
+* `SimpleGraph.IsDegreeRealization`: `G : SimpleGraph V` is a realization of `d : V → ℕ`
+  if its vertices have degrees `d`.
+
+* `SimpleGraph.IsBiDegreeRealization`: `G : SimpleGraph Fin n ⊕ Fin n` is a bi-realization
+  of `d : Fin n → ℕ` if its bipartite with sides corresponding to `Fin n`
+  and each side has degrees `d`.
+
+* `SimpleGraph.IsPrefixDominatedRealization`: `G : SimpleGraph Fin n` is prefix `γ` dominated
+  realization of `d : Fin n → ℕ` if it is a realization of `d` and
+  its prefix of size `γ` is a dominating set.
+
+* `SimpleGraph.IsBiPrefixDominatedRealization`: `G : SimpleGraph Fin n ⊕ Fin n` is bi-prefix `γ`
+  dominated bi-realization of `d : Fin n → ℕ` if it has dominating set consisting of `γ` prefixes
+  frim both sides, it is bi-realization of `d` and it has no "parallel" edges (i, i).
+-/
+
+def SimpleGraph.IsDegreeRealization {V : Type*} (G : SimpleGraph V) (d : V → ℕ) : Prop :=
   ∀ v, (G.neighborSet v).ncard = d v
 
-def SimpleGraph.IsPrefixDominatedRealization (n γ : ℕ)
-(G : SimpleGraph (Fin n)) (d : Fin n → ℕ) : Prop :=
-  IsDegreeRealization G d ∧ IsPrefixDominated n γ G
-
-def SimpleGraph.IsBiPrefixDominatedRealization (n γ : ℕ) (G : SimpleGraph ((Fin n) ⊕ (Fin n)))
-  (d : Fin n → ℕ) : Prop :=
-  (IsBiPrefixDominated n γ G) ∧
+def SimpleGraph.IsBiDegreeRealization {n : ℕ} (G : SimpleGraph ((Fin n) ⊕ (Fin n)))
+    (d : Fin n → ℕ) : Prop :=
   (G.IsBipartiteWith {Sum.inl i | i : Fin n} {Sum.inr i | i : Fin n}) ∧
-  (∀ i, (G.neighborSet (Sum.inl i)).ncard = d i ∧ (G.neighborSet (Sum.inr i)).ncard = d i) ∧
+  ∀ i : Fin n, (G.neighborSet (.inl i)).ncard = d i ∧ (G.neighborSet (.inr i)).ncard = d i
+
+def SimpleGraph.IsPrefixDominatedRealization {n : ℕ}
+    (G : SimpleGraph (Fin n)) (γ : ℕ) (d : Fin n → ℕ) : Prop :=
+  G.IsDegreeRealization d ∧ G.IsPrefixDominated γ
+
+def SimpleGraph.IsBiPrefixDominatedRealization {n : ℕ} (G : SimpleGraph ((Fin n) ⊕ (Fin n)))
+  (γ : ℕ) (d : Fin n → ℕ) : Prop :=
+  (G.IsBiPrefixDominated γ) ∧
+  (G.IsBiDegreeRealization d) ∧
   (∀ i, ¬ (G.Adj (Sum.inl i) (Sum.inr i)))
 
-theorem SimpleGraph.card_neighbourSet_bipartiteDoubleCover_inl {n : ℕ}
-(G : SimpleGraph (Fin n)) (i : Fin n) :
+lemma SimpleGraph.card_neighbourSet_bipartiteDoubleCover_inl {n : ℕ}
+    (G : SimpleGraph (Fin n)) (i : Fin n) :
   (G.bipartiteDoubleCover.neighborSet (Sum.inl i)).ncard = (G.neighborSet i).ncard := by
   have h :
       G.bipartiteDoubleCover.neighborSet (Sum.inl i) =
@@ -27,7 +55,7 @@ theorem SimpleGraph.card_neighbourSet_bipartiteDoubleCover_inl {n : ℕ}
     | inr j => simp
   rw [h, Set.ncard_image_of_injective _ Sum.inr_injective]
 
-theorem SimpleGraph.card_neighbourSet_bipartiteDoubleCover_inr {n : ℕ}
+lemma SimpleGraph.card_neighbourSet_bipartiteDoubleCover_inr {n : ℕ}
 (G : SimpleGraph (Fin n)) (i : Fin n) :
   (G.bipartiteDoubleCover.neighborSet (Sum.inr i)).ncard = (G.neighborSet i).ncard := by
   have h :
@@ -38,60 +66,3 @@ theorem SimpleGraph.card_neighbourSet_bipartiteDoubleCover_inr {n : ℕ}
     | inl j => simp
     | inr j => simp
   rw [h, Set.ncard_image_of_injective _ Sum.inl_injective]
-
-
-theorem isPrefixDominatedRealization_isBiPrefixDominatedRealization_iff
-  {n γ : ℕ} {d : Fin n → ℕ} : (∃ G : SimpleGraph (Fin n), G.IsPrefixDominatedRealization n γ d) ↔
-  (∃ Ĝ : SimpleGraph (Fin n ⊕ Fin n), Ĝ.IsBiPrefixDominatedRealization n γ d) := by
-  constructor
-  · intro h
-    obtain ⟨G, hG⟩ := h
-    have ⟨h1, h2⟩ := hG
-    let Ĝ := G.bipartiteDoubleCover
-    use Ĝ
-    constructor
-    · intro v
-      cases v with
-      | inl i =>
-        have h3 := h2 i
-        cases h3 with
-        | inl h3' =>
-          left
-          exact h3'
-        | inr h3' =>
-          right
-          have ⟨u, hu, hAdj⟩ := h3'
-          use Sum.inr u
-          constructor
-          · exact hu
-          · exact hAdj
-      | inr i =>
-        have h3 := h2 i
-        cases h3 with
-        | inl h3' =>
-          left
-          exact h3'
-        | inr h3' =>
-          right
-          have ⟨u, hu, hAdj⟩ := h3'
-          use Sum.inl u
-          constructor
-          · exact hu
-          · exact hAdj
-    · constructor
-      · have h := G.isBipartiteWith_bipartiteDoubleCover
-        grind
-      · constructor
-        · intro i
-          constructor
-          · rw [SimpleGraph.card_neighbourSet_bipartiteDoubleCover_inl G i]
-            exact h1 i
-          · rw [SimpleGraph.card_neighbourSet_bipartiteDoubleCover_inr G i]
-            exact h1 i
-        · intro i
-          by_contra h
-          have hAdj:
-            G.Adj i i := by rw[SimpleGraph.adj_comm] at h; exact h
-          simp at hAdj
-  · intro h
-    sorry
